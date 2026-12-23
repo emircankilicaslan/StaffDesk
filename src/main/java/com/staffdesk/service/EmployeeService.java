@@ -62,7 +62,7 @@ public class EmployeeService {
 
     @Transactional
     public EmployeeView create(CreateEmployeeRequest r) {
-        String email = r.email().trim().toLowerCase();
+        String email = r.email().trim().toLowerCase(java.util.Locale.ROOT);
         if (employees.existsByEmailIgnoreCase(email)) {
             throw new BusinessRuleException("Bu e-posta zaten kayıtlı");
         }
@@ -120,9 +120,9 @@ public class EmployeeService {
             }
             if (pattern != null) {
                 p.add(cb.or(
-                        cb.like(cb.lower(root.<String>get("fullName")), pattern, SearchSupport.ESCAPE),
-                        cb.like(cb.lower(root.<String>get("email")), pattern, SearchSupport.ESCAPE),
-                        cb.like(cb.lower(root.<String>get("registrationNo")), pattern, SearchSupport.ESCAPE)));
+                        cb.like(SearchSupport.fold(cb, root.<String>get("fullName")), pattern, SearchSupport.ESCAPE),
+                        cb.like(SearchSupport.fold(cb, root.<String>get("email")), pattern, SearchSupport.ESCAPE),
+                        cb.like(SearchSupport.fold(cb, root.<String>get("registrationNo")), pattern, SearchSupport.ESCAPE)));
             }
             return cb.and(p.toArray(Predicate[]::new));
         };

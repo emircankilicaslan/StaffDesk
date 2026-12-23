@@ -166,7 +166,7 @@ public class LeaveService {
                 p.add(cb.equal(e.get("id"), f.employeeId()));
             }
             if (pattern != null) {
-                p.add(cb.like(cb.lower(e.<String>get("fullName")), pattern, SearchSupport.ESCAPE));
+                p.add(cb.like(SearchSupport.fold(cb, e.<String>get("fullName")), pattern, SearchSupport.ESCAPE));
             }
             if (f.from() != null) {
                 p.add(cb.greaterThanOrEqualTo(root.<LocalDate>get("endDate"), f.from()));
