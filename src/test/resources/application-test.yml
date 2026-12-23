@@ -11,6 +11,7 @@ staffdesk:
   holidays:
     - 2034-01-01 # 2034 takvimi tanımlı sayılsın (geriye dönük hastalık izni testleri)
     - 2035-01-17
+    - 2036-01-01 # yıl sınırını aşan izin testleri
   admin:
     email: admin@test.local
     password: admin-password-123

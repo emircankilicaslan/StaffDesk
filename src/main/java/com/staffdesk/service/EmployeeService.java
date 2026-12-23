@@ -143,8 +143,7 @@ public class EmployeeService {
         if (newRole == Role.MANAGER && effective == null) {
             throw new BusinessRuleException("Müdür (MANAGER) rolü için birim zorunludur");
         }
-        if (e.getRole() == Role.ADMIN && newRole != Role.ADMIN && e.isActive()
-                && employees.countByRoleAndActiveTrue(Role.ADMIN) <= 1) {
+        if (newRole != Role.ADMIN && isLastActiveAdmin(e)) {
             throw new BusinessRuleException("Son aktif yöneticinin rolü değiştirilemez");
         }
         if (r.fullName() != null && r.fullName().isBlank()) {
@@ -166,9 +165,17 @@ public class EmployeeService {
     @Transactional
     public EmployeeView deactivate(Long id) {
         Employee e = find(id);
+        if (isLastActiveAdmin(e)) {
+            throw new BusinessRuleException("Son aktif yönetici pasife alınamaz");
+        }
         e.deactivate();
         audit.record("EMPLOYEE_DEACTIVATED", "Employee", e.getId(), e.getEmail());
         return toView(e);
+    }
+
+    private boolean isLastActiveAdmin(Employee e) {
+        return e.getRole() == Role.ADMIN && e.isActive()
+                && employees.findActiveByRoleForUpdate(Role.ADMIN).size() <= 1;
     }
 
     Employee find(Long id) {
