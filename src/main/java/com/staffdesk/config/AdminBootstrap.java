@@ -40,7 +40,7 @@ class AdminBootstrap implements ApplicationRunner {
             return;
         }
         employees.save(new Employee("ADM-0001", admin.fullName() == null ? "Sistem Yöneticisi" : admin.fullName(),
-                admin.email().trim().toLowerCase(), encoder.encode(admin.password()), Role.ADMIN, "Yönetici", null,
+                admin.email().trim().toLowerCase(java.util.Locale.ROOT), encoder.encode(admin.password()), Role.ADMIN, "Yönetici", null,
                 LocalDate.now(clock), LocalDateTime.now(clock)));
         log.info("İlk yönetici oluşturuldu: {}", admin.email());
     }
