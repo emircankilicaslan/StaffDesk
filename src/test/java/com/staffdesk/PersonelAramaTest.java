@@ -44,6 +44,17 @@ class PersonelAramaTest extends ApiTestSupport {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.page.totalElements", is(adet)));
     }
 
+    @ParameterizedTest(name = "Türkçe harfli ara [{0}] -> {1} kayıt")
+    @CsvSource({"İbrahim,1", "ibrahim,1", "IBRAHİM,1", "ÇELİK,1", "çelik,1", "Çelik,1", "YILMAZ,1", "yılmaz,1", "yilmaz,1", "ÖZ,0", "ŞİMŞEK,0"})
+    void turkceHarfliAramaBuyukKucukHarfDuyarsizdir(String q, int adet) throws Exception {
+        long d = newDepartment("Turkce");
+        newEmp("EMPLOYEE", d, "2021-03-01", "İbrahim Çelik");
+        newEmp("EMPLOYEE", d, "2021-03-01", "Zeynep Yılmaz");
+        call(get("/api/employees").param("departmentId", String.valueOf(d)).param("q", q), admin, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements", is(adet)));
+    }
+
     @Test
     void ePostaIleAranir() throws Exception {
         hazirla();

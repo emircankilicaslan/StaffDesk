@@ -101,7 +101,7 @@ public class AuditService {
         return (root, query, cb) -> {
             List<Predicate> p = new ArrayList<>();
             if (actor != null && !actor.isBlank()) {
-                p.add(cb.equal(cb.lower(root.get("actorLabel")), actor.trim().toLowerCase()));
+                p.add(cb.equal(SearchSupport.fold(cb, root.<String>get("actorLabel")), SearchSupport.foldText(actor.trim())));
             }
             if (action != null && !action.isBlank()) {
                 p.add(cb.equal(root.get("action"), action.trim()));

@@ -96,9 +96,9 @@ public class AssetService {
             List<Predicate> p = new ArrayList<>();
             if (pattern != null) {
                 p.add(cb.or(
-                        cb.like(cb.lower(root.<String>get("name")), pattern, SearchSupport.ESCAPE),
-                        cb.like(cb.lower(root.<String>get("assetTag")), pattern, SearchSupport.ESCAPE),
-                        cb.like(cb.lower(root.<String>get("serialNo")), pattern, SearchSupport.ESCAPE)));
+                        cb.like(SearchSupport.fold(cb, root.<String>get("name")), pattern, SearchSupport.ESCAPE),
+                        cb.like(SearchSupport.fold(cb, root.<String>get("assetTag")), pattern, SearchSupport.ESCAPE),
+                        cb.like(SearchSupport.fold(cb, root.<String>get("serialNo")), pattern, SearchSupport.ESCAPE)));
             }
             if (f.category() != null && !f.category().isBlank()) {
                 p.add(cb.equal(root.get("category"), f.category().trim()));
