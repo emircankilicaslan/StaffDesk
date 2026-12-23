@@ -74,11 +74,7 @@ public class LeaveService {
             throw new BusinessRuleException("Bu tarih aralığında başka bir izin talebiniz var");
         }
         if (r.type() == LeaveType.ANNUAL) {
-            LeaveBalance balance = balance(employee, r.startDate().getYear(), r.startDate());
-            if (days > balance.remaining()) {
-                throw new BusinessRuleException("Yetersiz yıllık izin bakiyesi: kalan %d iş günü, talep edilen %d"
-                        .formatted(balance.remaining(), days));
-            }
+            requireAnnualBalance(employee, r.startDate(), r.endDate());
         }
 
         LeaveRequest saved = leaves.save(new LeaveRequest(employee, r.type(), r.startDate(), r.endDate(), days,
@@ -86,6 +82,22 @@ public class LeaveService {
         audit.record("LEAVE_REQUESTED", "LeaveRequest", saved.getId(),
                 r.type() + " · " + r.startDate() + " – " + r.endDate() + " · " + days + " iş günü");
         return toView(saved);
+    }
+
+    /** Yıl sınırını aşan talepte her yılın günü o yılın bakiyesinden karşılanmalıdır. */
+    private void requireAnnualBalance(Employee employee, LocalDate start, LocalDate end) {
+        for (int year = start.getYear(); year <= end.getYear(); year++) {
+            LocalDate from = later(start, LocalDate.of(year, 1, 1));
+            int days = businessDays.count(from, earlier(end, LocalDate.of(year, 12, 31)));
+            if (days == 0) {
+                continue;
+            }
+            LeaveBalance balance = balance(employee, year, from);
+            if (days > balance.remaining()) {
+                throw new BusinessRuleException("Yetersiz yıllık izin bakiyesi (%d): kalan %d iş günü, talep edilen %d"
+                        .formatted(year, balance.remaining(), days));
+            }
+        }
     }
 
     private void validateDates(LeaveCreateRequest r) {
@@ -118,14 +130,31 @@ public class LeaveService {
         int entitlement = LeaveEntitlementCalculator.annualDays(employee.getHireDate(), asOf);
         LocalDate from = LocalDate.of(year, 1, 1);
         LocalDate to = LocalDate.of(year, 12, 31);
-        long used = leaves.sumAnnualDays(employee.getId(), LeaveStatus.APPROVED, from, to);
-        long pending = leaves.sumAnnualDays(employee.getId(), LeaveStatus.PENDING, from, to);
+        long used = annualDaysWithin(employee.getId(), LeaveStatus.APPROVED, from, to);
+        long pending = annualDaysWithin(employee.getId(), LeaveStatus.PENDING, from, to);
         return new LeaveBalance(year, entitlement, used, pending, Math.max(0, entitlement - used - pending));
     }
 
     @Transactional(readOnly = true)
     public Page<LeaveView> mine(Long employeeId, Pageable pageable) {
         return leaves.findByEmployeeId(employeeId, pageable).map(this::toView);
+    }
+
+    /** Tamamı aralıkta kalan izinde kayıtlı gün sayısı, sınırı aşan izinde yalnızca aralıktaki iş günleri sayılır. */
+    private long annualDaysWithin(Long employeeId, LeaveStatus status, LocalDate from, LocalDate to) {
+        return leaves.findAnnualOverlapping(employeeId, status, from, to).stream()
+                .mapToLong(l -> l.getStartDate().isBefore(from) || l.getEndDate().isAfter(to)
+                        ? businessDays.count(later(l.getStartDate(), from), earlier(l.getEndDate(), to))
+                        : l.getBusinessDays())
+                .sum();
+    }
+
+    private static LocalDate later(LocalDate a, LocalDate b) {
+        return a.isAfter(b) ? a : b;
+    }
+
+    private static LocalDate earlier(LocalDate a, LocalDate b) {
+        return a.isBefore(b) ? a : b;
     }
 
     /** Yönetici tüm talepleri, müdür yalnızca kendi birimindekileri görür. */
@@ -232,7 +261,7 @@ public class LeaveService {
 
     @Transactional
     public LeaveView cancel(Long id, Long employeeId) {
-        LeaveRequest l = find(id);
+        LeaveRequest l = findForUpdate(id);
         if (!l.getEmployee().getId().equals(employeeId)) {
             throw new AccessDeniedException("Yalnızca kendi talebinizi iptal edebilirsiniz");
         }
@@ -243,7 +272,7 @@ public class LeaveService {
 
     /** Karar yetkisi: kimse kendi talebini onaylayamaz; müdür yalnızca kendi birimini onaylar. */
     private LeaveRequest decidable(Long id, CurrentUser decider) {
-        LeaveRequest l = find(id);
+        LeaveRequest l = findForUpdate(id);
         if (l.getEmployee().getId().equals(decider.id())) {
             throw new AccessDeniedException("Kendi talebiniz hakkında karar veremezsiniz");
         }
@@ -253,8 +282,8 @@ public class LeaveService {
         return l;
     }
 
-    private LeaveRequest find(Long id) {
-        return leaves.findById(id).orElseThrow(() -> new NotFoundException("İzin talebi bulunamadı"));
+    private LeaveRequest findForUpdate(Long id) {
+        return leaves.findByIdForUpdate(id).orElseThrow(() -> new NotFoundException("İzin talebi bulunamadı"));
     }
 
     private LeaveView toView(LeaveRequest l) {
