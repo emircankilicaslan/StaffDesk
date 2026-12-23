@@ -3,6 +3,7 @@ package com.staffdesk.repository;
 import com.staffdesk.domain.Employee;
 import com.staffdesk.domain.Role;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,7 +15,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface EmployeeRepository extends JpaRepository<Employee, Long>, JpaSpecificationExecutor<Employee> {
 
-    long countByRoleAndActiveTrue(Role role);
+    /** Roldeki aktif personeli yazma kilidiyle okur: "son yönetici" denetimi eş zamanlı isteklerde de tutar. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from Employee e where e.role = :role and e.active = true order by e.id")
+    List<Employee> findActiveByRoleForUpdate(@Param("role") Role role);
 
     Optional<Employee> findByEmailIgnoreCase(String email);
 

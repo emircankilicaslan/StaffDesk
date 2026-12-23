@@ -4,10 +4,14 @@ import com.staffdesk.domain.LeaveRequest;
 import com.staffdesk.domain.LeaveStatus;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -23,15 +27,20 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
     boolean existsOverlap(@Param("employeeId") Long employeeId, @Param("start") LocalDate start,
             @Param("end") LocalDate end, @Param("statuses") Collection<LeaveStatus> statuses);
 
-    /** Bir yıl içinde başlayan yıllık izinlerin, verilen durumlardaki toplam iş günü. */
+    /** Talebi yazma kilidiyle okur: eş zamanlı onay, ret ve iptal sıraya girer, ikincisi güncel durumu görür. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from LeaveRequest l where l.id = :id")
+    Optional<LeaveRequest> findByIdForUpdate(@Param("id") Long id);
+
+    /** Verilen aralıkla kesişen, verilen durumdaki yıllık izinler (yıl sınırını aşanlar dahil). */
     @Query("""
-            select coalesce(sum(l.businessDays), 0) from LeaveRequest l
+            select l from LeaveRequest l
             where l.employee.id = :employeeId
               and l.type = com.staffdesk.domain.LeaveType.ANNUAL
               and l.status = :status
-              and l.startDate >= :from and l.startDate <= :to
+              and l.startDate <= :to and l.endDate >= :from
             """)
-    long sumAnnualDays(@Param("employeeId") Long employeeId, @Param("status") LeaveStatus status,
+    List<LeaveRequest> findAnnualOverlapping(@Param("employeeId") Long employeeId, @Param("status") LeaveStatus status,
             @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     Page<LeaveRequest> findByEmployeeId(Long employeeId, Pageable pageable);
