@@ -1,14 +1,10 @@
 package com.staffdesk.api;
 
-import com.staffdesk.api.Dtos.AssetView;
 import com.staffdesk.api.Dtos.EmployeeView;
 import com.staffdesk.api.Dtos.LeaveView;
-import com.staffdesk.domain.AssetStatus;
 import com.staffdesk.domain.LeaveStatus;
 import com.staffdesk.domain.LeaveType;
 import com.staffdesk.domain.Role;
-import com.staffdesk.service.AssetFilter;
-import com.staffdesk.service.AssetService;
 import com.staffdesk.service.AuditService;
 import com.staffdesk.service.EmployeeFilter;
 import com.staffdesk.service.EmployeeService;
@@ -47,17 +43,12 @@ class ExportController {
     private static final Map<LeaveStatus, String> LEAVE_STATUS = Map.of(
             LeaveStatus.PENDING, "Bekliyor", LeaveStatus.APPROVED, "Onaylandı", LeaveStatus.REJECTED, "Reddedildi",
             LeaveStatus.CANCELLED, "İptal edildi");
-    private static final Map<AssetStatus, String> ASSET_STATUS = Map.of(
-            AssetStatus.AVAILABLE, "Boşta", AssetStatus.ASSIGNED, "Zimmetli", AssetStatus.RETIRED, "Kayıttan düşüldü");
-
     private final EmployeeService employees;
-    private final AssetService assets;
     private final LeaveService leaves;
     private final AuditService audit;
 
-    ExportController(EmployeeService employees, AssetService assets, LeaveService leaves, AuditService audit) {
+    ExportController(EmployeeService employees, LeaveService leaves, AuditService audit) {
         this.employees = employees;
-        this.assets = assets;
         this.leaves = leaves;
         this.audit = audit;
     }
@@ -73,28 +64,6 @@ class ExportController {
                 e.hireDate(), e.active())).toList();
         return file("personel", "Personel", List.of("Sicil no", "Ad soyad", "E-posta", "Rol", "Unvan", "Birim",
                 "İşe giriş", "Aktif"), rows);
-    }
-
-    @GetMapping("/assets.xlsx")
-    ResponseEntity<byte[]> assets(@RequestParam(required = false) String q, @RequestParam(required = false) String category,
-            @RequestParam(required = false) AssetStatus status, @RequestParam(required = false) Integer warrantyWithinDays) {
-        List<AssetView> list = assets.search(new AssetFilter(q, category, status, warrantyWithinDays),
-                PageRequest.of(0, MAX_ROWS, Sort.by("assetTag").and(Sort.by("id")))).getContent();
-        List<List<Object>> rows = list.stream().map(a -> {
-            List<Object> r = new java.util.ArrayList<>();
-            r.add(a.assetTag());
-            r.add(a.name());
-            r.add(a.category());
-            r.add(ASSET_STATUS.get(a.status()));
-            r.add(a.serialNo());
-            r.add(a.purchaseDate());
-            r.add(a.purchasePrice());
-            r.add(a.warrantyEnd());
-            r.add(a.assignedTo());
-            return r;
-        }).toList();
-        return file("demirbaslar", "Demirbaşlar", List.of("Demirbaş no", "Ad", "Kategori", "Durum", "Seri no",
-                "Satın alma", "Fiyat (TL)", "Garanti bitiş", "Zimmetli"), rows);
     }
 
     @GetMapping("/leaves.xlsx")

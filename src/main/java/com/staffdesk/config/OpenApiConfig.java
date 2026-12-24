@@ -18,7 +18,7 @@ class OpenApiConfig {
     OpenAPI openApi() {
         return new OpenAPI()
                 .info(new Info().title("StaffDesk API").version("1.0.0")
-                        .description("Personel izin ve zimmet yönetimi. Önce /api/auth/login ile token alın, "
+                        .description("Personel izin yönetimi. Önce /api/auth/login ile token alın, "
                                 + "sağ üstteki Authorize düğmesine yapıştırın."))
                 .components(new Components().addSecuritySchemes(SCHEME,
                         new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))

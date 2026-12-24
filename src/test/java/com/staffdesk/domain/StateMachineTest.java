@@ -39,22 +39,4 @@ class StateMachineTest {
         assertThat(l.getStatus()).isEqualTo(LeaveStatus.REJECTED);
         assertThatThrownBy(() -> l.approve(7L, null, NOW)).isInstanceOf(BusinessRuleException.class);
     }
-
-    @Test
-    void assetLifecycle() {
-        Asset a = new Asset("DMB-1", "Dizüstü", "BİLGİSAYAR");
-        assertThat(a.getStatus()).isEqualTo(AssetStatus.AVAILABLE);
-
-        a.markAssigned();
-        assertThat(a.getStatus()).isEqualTo(AssetStatus.ASSIGNED);
-        assertThatThrownBy(a::markAssigned).isInstanceOf(BusinessRuleException.class); // çift zimmet
-        assertThatThrownBy(a::retire).isInstanceOf(BusinessRuleException.class);       // zimmetliyken düşülemez
-
-        a.markReturned();
-        assertThatThrownBy(a::markReturned).isInstanceOf(BusinessRuleException.class); // zaten boşta
-
-        a.retire();
-        assertThat(a.getStatus()).isEqualTo(AssetStatus.RETIRED);
-        assertThatThrownBy(a::markAssigned).isInstanceOf(BusinessRuleException.class); // düşülen zimmetlenemez
-    }
 }

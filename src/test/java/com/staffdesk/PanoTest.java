@@ -1,6 +1,5 @@
 package com.staffdesk;
 
-import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -9,7 +8,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** Rol bazlı özet panosu: kapsam (ALL / DEPARTMENT / SELF) ve hesaplanan sayılar. Saat: 2035-01-01 Pazartesi. */
@@ -37,7 +35,6 @@ class PanoTest extends ApiTestSupport {
                 .andExpect(jsonPath("$.activeEmployees", is(3)))
                 .andExpect(jsonPath("$.onLeaveToday", is(0)))
                 .andExpect(jsonPath("$.pendingLeaves", is(0)))
-                .andExpect(jsonPath("$.assetsAvailable", is(0)))
                 .andExpect(jsonPath("$.monthly", hasSize(6)));
         org.junit.jupiter.api.Assertions.assertNotEquals(a.id(), b.id());
     }
@@ -118,56 +115,6 @@ class PanoTest extends ApiTestSupport {
                 .andExpect(jsonPath("$.scope", is("SELF")))
                 .andExpect(jsonPath("$.onLeaveToday", is(0)))
                 .andExpect(jsonPath("$.pendingLeaves", is(1)));
-    }
-
-    @Test
-    void personelinZimmetSayisiKendisininDir() throws Exception {
-        long dept = newDepartment("PanoZimmet");
-        Emp a = newEmp("EMPLOYEE", dept);
-        Emp b = newEmp("EMPLOYEE", dept);
-        long x = newAsset("Zimmet x " + SEQ.incrementAndGet(), "Z", null);
-        long y = newAsset("Zimmet y " + SEQ.incrementAndGet(), "Z", null);
-        call(post("/api/assets/" + x + "/assign"), admin, Map.of("employeeId", a.id())).andExpect(status().isOk());
-        call(post("/api/assets/" + y + "/assign"), admin, Map.of("employeeId", a.id())).andExpect(status().isOk());
-        call(get("/api/dashboard"), a.token(), null).andExpect(jsonPath("$.assetsAssigned", is(2)))
-                .andExpect(jsonPath("$.assetsAvailable", is(0)));
-        call(get("/api/dashboard"), b.token(), null).andExpect(jsonPath("$.assetsAssigned", is(0)));
-        call(post("/api/assets/" + x + "/return"), admin, null).andExpect(status().isOk());
-        call(get("/api/dashboard"), a.token(), null).andExpect(jsonPath("$.assetsAssigned", is(1)));
-    }
-
-    @Test
-    void yoneticiTumKurumuVeDemirbaslariGorur() throws Exception {
-        long dept = newDepartment("PanoYonetici");
-        newEmp("EMPLOYEE", dept);
-        String kat = "PanoKat" + SEQ.incrementAndGet();
-        long a = newAsset("Pano A", kat, Map.of("warrantyEnd", "2035-02-01"));
-        newAsset("Pano B", kat, null);
-        long c = newAsset("Pano C", kat, null);
-        call(post("/api/assets/" + c + "/retire"), admin, null).andExpect(status().isOk());
-
-        call(get("/api/dashboard"), admin, null)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.scope", is("ALL")))
-                .andExpect(jsonPath("$.activeEmployees", greaterThanOrEqualTo(2)))
-                .andExpect(jsonPath("$.assetsAvailable", greaterThanOrEqualTo(2)))
-                .andExpect(jsonPath("$.assetsRetired", greaterThanOrEqualTo(1)))
-                .andExpect(jsonPath("$.warrantyExpiring", greaterThanOrEqualTo(1)))
-                // kategori dağılımı kayıttan düşülenleri saymaz: 2 kayıt
-                .andExpect(jsonPath("$.assetsByCategory[?(@.label=='" + kat + "')].count", hasItem(2)));
-        org.junit.jupiter.api.Assertions.assertTrue(a > 0);
-    }
-
-    @Test
-    void demirbasSayilariIslemlerleDegisir() throws Exception {
-        long dept = newDepartment("PanoDeg");
-        Emp kisi = newEmp("EMPLOYEE", dept);
-        long once = ((Number) read(call(get("/api/dashboard"), admin, null), "$.assetsAssigned")).longValue();
-        long id = newAsset("Sayaç " + SEQ.incrementAndGet(), "Sayaç", null);
-        call(post("/api/assets/" + id + "/assign"), admin, Map.of("employeeId", kisi.id())).andExpect(status().isOk());
-        call(get("/api/dashboard"), admin, null).andExpect(jsonPath("$.assetsAssigned", is((int) (once + 1))));
-        call(post("/api/assets/" + id + "/return"), admin, null).andExpect(status().isOk());
-        call(get("/api/dashboard"), admin, null).andExpect(jsonPath("$.assetsAssigned", is((int) once)));
     }
 
     @Test

@@ -115,11 +115,6 @@ class AuditLogTest {
     void yoneticiIslemleriKullaniciVeZamanlaKaydedilir() throws Exception {
         long dept = createDepartment("Denetim-Birim-" + SEQ.incrementAndGet());
         Object[] emp = newEmployee("EMPLOYEE", dept);
-        long assetId = idOf(call(post("/api/assets"), admin, Map.of("assetTag", "DNT-" + SEQ.incrementAndGet(),
-                "name", "Dizüstü", "category", "BT")).andExpect(status().isCreated()));
-        call(post("/api/assets/" + assetId + "/assign"), admin, Map.of("employeeId", emp[0])).andExpect(status().isOk());
-        call(post("/api/assets/" + assetId + "/return"), admin, Map.of("note", "tamam")).andExpect(status().isOk());
-        call(post("/api/assets/" + assetId + "/retire"), admin, null).andExpect(status().isOk());
         call(patch("/api/employees/" + emp[0] + "/deactivate"), admin, null).andExpect(status().isOk());
 
         JsonNode created = only(entries("&action=DEPARTMENT_CREATED"), String.valueOf(dept));
@@ -127,10 +122,6 @@ class AuditLogTest {
         assertEquals("ADMIN", created.get("actorRole").asText());
         assertNotNull(created.get("occurredAt").asText());
 
-        for (String action : List.of("ASSET_ASSIGNED", "ASSET_RETURNED", "ASSET_RETIRED")) {
-            assertEquals("admin@test.local", only(entries("&action=" + action), String.valueOf(assetId)).get("actor").asText());
-        }
-        assertTrue(only(entries("&action=ASSET_ASSIGNED"), String.valueOf(assetId)).get("details").asText().contains(emp[1].toString()));
         only(entries("&action=EMPLOYEE_CREATED"), String.valueOf(emp[0]));
         only(entries("&action=EMPLOYEE_DEACTIVATED"), String.valueOf(emp[0]));
     }

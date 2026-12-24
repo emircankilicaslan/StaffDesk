@@ -4,7 +4,6 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -16,7 +15,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
@@ -28,7 +26,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-/** Personel, demirbaş ve izin listelerinin Excel dışa aktarımı: yetki, süzgeç uyumu, içerik ve denetim kaydı. */
+/** Personel ve izin listelerinin Excel dışa aktarımı: yetki, süzgeç uyumu, içerik ve denetim kaydı. */
 class DisaAktarimTest extends ApiTestSupport {
 
     private Workbook xlsx(String url, String token) throws Exception {
@@ -55,7 +53,7 @@ class DisaAktarimTest extends ApiTestSupport {
     // ---------------------------------------------------------------- yetki
 
     @ParameterizedTest(name = "{0} yalnız yöneticiye açık")
-    @ValueSource(strings = {"/api/exports/employees.xlsx", "/api/exports/assets.xlsx", "/api/exports/leaves.xlsx"})
+    @ValueSource(strings = {"/api/exports/employees.xlsx", "/api/exports/leaves.xlsx"})
     void yalnizYoneticiIndirebilir(String url) throws Exception {
         long d = newDepartment("DisaYetki");
         Emp mudur = newEmp("MANAGER", d);
@@ -129,53 +127,8 @@ class DisaAktarimTest extends ApiTestSupport {
         }
     }
 
-    // ---------------------------------------------------------------- demirbaş
-
-    @Test
-    void demirbasDosyasiDetaylariVeZimmetliyiIcerir() throws Exception {
-        long d = newDepartment("DisaDemirbas");
-        Emp kisi = newEmp("EMPLOYEE", d, "2020-01-15", "Zimmet Sahibi");
-        String ad = "Dışa Laptop " + SEQ.incrementAndGet();
-        long id = newAsset(ad, "Bilgisayar", Map.of("serialNo", "SN-DISA-1", "purchaseDate", "2025-03-01",
-                "purchasePrice", 12500.50, "warrantyEnd", "2035-02-01"));
-        call(post("/api/assets/" + id + "/assign"), admin, Map.of("employeeId", kisi.id())).andExpect(status().isOk());
-        try (Workbook wb = xlsx("/api/exports/assets.xlsx?q=" + "Dışa Laptop", admin)) {
-            Sheet s = wb.getSheetAt(0);
-            assertEquals(List.of("Demirbaş no", "Ad", "Kategori", "Durum", "Seri no", "Satın alma", "Fiyat (TL)",
-                    "Garanti bitiş", "Zimmetli"), basliklar(s));
-            int satir = column(s, 1).indexOf(ad) + 1;
-            assertTrue(satir > 0);
-            Row r = s.getRow(satir);
-            assertEquals("Bilgisayar", r.getCell(2).getStringCellValue());
-            assertEquals("Zimmetli", r.getCell(3).getStringCellValue());
-            assertEquals("SN-DISA-1", r.getCell(4).getStringCellValue());
-            assertEquals(12500.50, r.getCell(6).getNumericCellValue(), 0.001);
-            assertNotNull(r.getCell(7));
-            assertEquals("Zimmet Sahibi", r.getCell(8).getStringCellValue());
-        }
-    }
-
-    @Test
-    void demirbasDosyasiBosAlanlariBosBirakirVeSuzer() throws Exception {
-        String kat = "DisaKat" + SEQ.incrementAndGet();
-        newAsset("Yalın " + SEQ.incrementAndGet(), kat, null);
-        long diger = newAsset("Kayıt dışı " + SEQ.incrementAndGet(), kat, null);
-        call(post("/api/assets/" + diger + "/retire"), admin, null).andExpect(status().isOk());
-        try (Workbook wb = xlsx("/api/exports/assets.xlsx?category=" + kat, admin)) {
-            assertEquals(2, wb.getSheetAt(0).getLastRowNum());
-        }
-        try (Workbook wb = xlsx("/api/exports/assets.xlsx?category=" + kat + "&status=RETIRED", admin)) {
-            Sheet s = wb.getSheetAt(0);
-            assertEquals(1, s.getLastRowNum());
-            assertEquals("Kayıttan düşüldü", column(s, 3).get(0));
-            assertEquals("", column(s, 4).get(0));
-            assertEquals("", column(s, 8).get(0));
-        }
-    }
-
     @Test
     void gecersizSuzgecDegeri400() throws Exception {
-        call(get("/api/exports/assets.xlsx?status=YOK"), admin, null).andExpect(status().isBadRequest());
         call(get("/api/exports/employees.xlsx?role=PATRON"), admin, null).andExpect(status().isBadRequest());
         call(get("/api/exports/leaves.xlsx?status=YOK"), admin, null).andExpect(status().isBadRequest());
     }
@@ -234,12 +187,10 @@ class DisaAktarimTest extends ApiTestSupport {
         long d = newDepartment("DisaDenetim");
         newEmp("EMPLOYEE", d);
         xlsx("/api/exports/employees.xlsx?departmentId=" + d, admin).close();
-        xlsx("/api/exports/assets.xlsx?q=yokturbuyoktur", admin).close();
         xlsx("/api/exports/leaves.xlsx?employeeId=999999", admin).close();
         call(get("/api/audit?action=EXPORT&size=100"), admin, null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].entityId", hasItem("personel")))
-                .andExpect(jsonPath("$.content[*].entityId", hasItem("demirbaslar")))
                 .andExpect(jsonPath("$.content[*].entityId", hasItem("izinler")))
                 .andExpect(jsonPath("$.content[*].details", hasItem("1 satır")))
                 .andExpect(jsonPath("$.content[*].details", hasItem("0 satır")));
@@ -247,7 +198,7 @@ class DisaAktarimTest extends ApiTestSupport {
 
     @Test
     void bosSonucDa_gecerliDosyaUretir() throws Exception {
-        try (Workbook wb = xlsx("/api/exports/assets.xlsx?q=hicbirseyeuymayanmetin", admin)) {
+        try (Workbook wb = xlsx("/api/exports/leaves.xlsx?q=hicbirseyeuymayanmetin", admin)) {
             Sheet s = wb.getSheetAt(0);
             assertEquals(0, s.getLastRowNum());
             assertFalse(basliklar(s).isEmpty());

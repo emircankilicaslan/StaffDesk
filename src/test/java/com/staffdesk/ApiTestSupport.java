@@ -120,13 +120,4 @@ abstract class ApiTestSupport {
     long requestLeave(Emp e, String type, String start, String end) throws Exception {
         return idOf(call(post("/api/leaves"), e.token(), leave(type, start, end)).andExpect(status().isCreated()));
     }
-
-    long newAsset(String name, String category, Map<String, Object> extra) throws Exception {
-        int n = SEQ.incrementAndGet();
-        Map<String, Object> body = new HashMap<>(Map.of("assetTag", "DB-" + n, "name", name, "category", category));
-        if (extra != null) {
-            body.putAll(extra);
-        }
-        return idOf(call(post("/api/assets"), admin, body).andExpect(status().isCreated()));
-    }
 }
