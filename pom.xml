@@ -14,7 +14,7 @@
     <artifactId>staffdesk</artifactId>
     <version>1.0.0</version>
     <name>StaffDesk</name>
-    <description>Personel izin ve zimmet yönetimi API'si</description>
+    <description>Personel izin yönetimi API'si</description>
 
     <properties>
         <java.version>21</java.version>

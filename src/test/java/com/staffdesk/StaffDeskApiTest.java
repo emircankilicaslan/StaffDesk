@@ -138,8 +138,6 @@ class StaffDeskApiTest {
         call(post("/api/departments"), emp, Map.of("name", "Yetkisiz")).andExpect(status().isForbidden());
         call(get("/api/employees"), emp, null).andExpect(status().isForbidden());
         call(get("/api/reports/leave-usage"), emp, null).andExpect(status().isForbidden());
-        call(post("/api/assets"), emp, Map.of("assetTag", "X", "name", "X", "category", "X"))
-                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -387,55 +385,6 @@ class StaffDeskApiTest {
         call(get("/api/employees?size=1000"), admin, null).andExpect(status().isBadRequest());
         call(get("/api/employees?page=-1"), admin, null).andExpect(status().isBadRequest());
         call(get("/api/leaves?status=BOGUS"), admin, null).andExpect(status().isBadRequest());
-    }
-
-    // ---------------------------------------------------------------- zimmet
-
-    @Test
-    void assetAssignmentLifecycle() throws Exception {
-        Object[] a = newEmployee("EMPLOYEE", dept, "2020-01-15");
-        Object[] b = newEmployee("EMPLOYEE", dept, "2020-01-15");
-        int n = SEQ.incrementAndGet();
-        long assetId = idOf(call(post("/api/assets"), admin,
-                Map.of("assetTag", "DMB-" + n, "name", "Dizüstü Bilgisayar", "category", "BİLGİSAYAR"))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.status", is("AVAILABLE"))));
-
-        // aynı demirbaş numarası tekrar kaydedilemez
-        call(post("/api/assets"), admin, Map.of("assetTag", "DMB-" + n, "name", "X", "category", "X"))
-                .andExpect(status().isConflict());
-
-        call(post("/api/assets/" + assetId + "/assign"), admin, Map.of("employeeId", a[0], "note", "Teslim alındı"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.returnedAt").doesNotExist());
-        // zimmetliyken ikinci kişiye verilemez, kayıttan düşülemez
-        call(post("/api/assets/" + assetId + "/assign"), admin, Map.of("employeeId", b[0])).andExpect(status().isConflict());
-        call(post("/api/assets/" + assetId + "/retire"), admin, null).andExpect(status().isConflict());
-
-        // personel kendi zimmetini görür, başkasınınkini göremez
-        call(get("/api/employees/" + a[0] + "/assets"), (String) a[1], null)
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()", is(1)));
-        call(get("/api/employees/" + a[0] + "/assets"), (String) b[1], null).andExpect(status().isForbidden());
-
-        // iade sonrası başkasına verilebilir; geçmiş korunur
-        call(post("/api/assets/" + assetId + "/return"), admin, Map.of("note", "Hasarsız iade"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.returnedAt").exists());
-        call(post("/api/assets/" + assetId + "/return"), admin, null).andExpect(status().isConflict());
-        call(post("/api/assets/" + assetId + "/assign"), admin, Map.of("employeeId", b[0])).andExpect(status().isOk());
-        call(get("/api/employees/" + a[0] + "/assets"), admin, null)
-                .andExpect(jsonPath("$[0].returnedAt").exists())
-                .andExpect(jsonPath("$[0].note", is("Hasarsız iade")));
-    }
-
-    @Test
-    void retiredAssetCannotBeAssigned() throws Exception {
-        long emp = (Long) newEmployee("EMPLOYEE", dept, "2020-01-15")[0];
-        long assetId = idOf(call(post("/api/assets"), admin,
-                Map.of("assetTag", "DMB-" + SEQ.incrementAndGet(), "name", "Eski Yazıcı", "category", "YAZICI"))
-                .andExpect(status().isCreated()));
-
-        call(post("/api/assets/" + assetId + "/retire"), admin, null)
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status", is("RETIRED")));
-        call(post("/api/assets/" + assetId + "/assign"), admin, Map.of("employeeId", emp)).andExpect(status().isConflict());
-        call(post("/api/assets/999999/assign"), admin, Map.of("employeeId", emp)).andExpect(status().isNotFound());
     }
 
     // ---------------------------------------------------------------- rapor

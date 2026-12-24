@@ -25,8 +25,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DashboardService {
 
-    /** "Garantisi yakında bitecek" sayılan gün. */
-    public static final int WARRANTY_WARNING_DAYS = 60;
     static final int MONTHS = 6;
 
     private final JdbcTemplate jdbc;
@@ -58,32 +56,8 @@ public class DashboardService {
                 SELECT COUNT(*) FROM leave_request l JOIN employee e ON e.id = l.employee_id
                 WHERE l.status = 'PENDING'""" + scope.clause(), scope.params());
 
-        long available = 0, assigned = 0, retired = 0, warranty = 0;
-        List<LabelCount> byCategory = List.of();
-        if (scope.name().equals("ALL")) {
-            for (Map<String, Object> row : jdbc.queryForList("SELECT status, COUNT(*) AS n FROM asset GROUP BY status")) {
-                long n = ((Number) row.get("n")).longValue();
-                switch (String.valueOf(row.get("status"))) {
-                    case "AVAILABLE" -> available = n;
-                    case "ASSIGNED" -> assigned = n;
-                    case "RETIRED" -> retired = n;
-                    default -> { }
-                }
-            }
-            warranty = count("""
-                    SELECT COUNT(*) FROM asset WHERE status <> 'RETIRED' AND warranty_end IS NOT NULL
-                    AND warranty_end <= ?""", List.of(today.plusDays(WARRANTY_WARNING_DAYS)));
-            byCategory = jdbc.query("""
-                    SELECT category, COUNT(*) AS n FROM asset WHERE status <> 'RETIRED'
-                    GROUP BY category ORDER BY COUNT(*) DESC, category""",
-                    (rs, i) -> new LabelCount(rs.getString("category"), rs.getLong("n")));
-        } else if (scope.name().equals("SELF")) {
-            assigned = count("SELECT COUNT(*) FROM asset_assignment a WHERE a.returned_at IS NULL AND a.employee_id = ?",
-                    List.of(me.getId()));
-        }
-
-        return new DashboardView(scope.name(), active, onLeave, pending, available, assigned, retired, warranty,
-                monthly(scope, today), leaveByType(scope, today), byCategory);
+        return new DashboardView(scope.name(), active, onLeave, pending,
+                monthly(scope, today), leaveByType(scope, today));
     }
 
     private Scope scopeOf(CurrentUser user, Employee me) {

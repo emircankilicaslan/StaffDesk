@@ -78,17 +78,6 @@ async function sayfa(s, menuAdi, bekle) {
   await cek(s, 'arayuz-personel-duzenle');
   await s.keyboard.press('Escape');
 
-  await sayfa(s, 'Demirbaşlar', '#icerik table');
-  await cek(s, 'arayuz-demirbas', { fullPage: true });
-  await s.selectOption('select[aria-label=Garanti]', '60');
-  await s.waitForLoadState('networkidle');
-  await s.locator('#icerik table').first().waitFor();
-  await cek(s, 'arayuz-demirbas-garanti', { fullPage: true });
-  await s.locator('button', { hasText: 'Düzenle' }).first().click();
-  await s.locator('dialog[open] input[name=serialNo]').waitFor();
-  await cek(s, 'arayuz-demirbas-duzenle');
-  await s.keyboard.press('Escape');
-
   await sayfa(s, 'Raporlar', '.grafik');
   await cek(s, 'arayuz-rapor', { fullPage: true });
 
