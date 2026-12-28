@@ -1,0 +1,25 @@
+# Render Blueprint: ücretsiz canlı demo. Veritabanı Neon (PostgreSQL) üzerindedir.
+services:
+  - type: web
+    name: staffdesk-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=60 -XX:+UseSerialGC
+      - key: DB_URL # jdbc:postgresql://<neon-sunucu>/<veritabani>?sslmode=require
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
