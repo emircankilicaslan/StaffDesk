@@ -5,6 +5,8 @@
 Kurumlarda personelin **yıllık izin/mazeret/hastalık izin** süreçlerini yöneten REST API.
 **Java 21, Spring Boot 3, Spring Data JPA (Hibernate), Spring Security (JWT), Flyway, PostgreSQL, JUnit 5** ile geliştirildi.
 
+**Canlı demo:** https://staffdesk-demo.onrender.com (ücretsiz sunucuda çalışır; uzun süre kullanılmadıysa ilk açılış yaklaşık bir dakika sürebilir).
+
 ## Özellikler
 - **İzin yönetimi:** talep → onay/red/iptal akışı; iş günü hesabı (hafta sonu ve resmi tatiller sayılmaz), çakışma kontrolü, yıllık izin bakiyesi ve hak ediş kuralı.
 - **Roller ve yetki:** `ADMIN`, `MANAGER`, `EMPLOYEE`; müdür yalnızca kendi birimindeki personeli görür ve onaylar, kimse kendi talebini onaylayamaz.
