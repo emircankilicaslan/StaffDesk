@@ -119,7 +119,7 @@ erDiagram
     }
 ```
 
-`audit_log`, `employee` ile yabancı anahtarla bağlı değildir: işlemi yapanın e-postası kayıt anında metin olarak yazılır (başarısız girişte var olmayan bir e-posta da yazılabilir; personel pasife alınsa bile geçmiş kaydı anlamını korur). Şema yalnızca Flyway migrasyonlarıyla (`db/migration/V1..V3`) yönetilir.
+`audit_log`, `employee` ile yabancı anahtarla bağlı değildir: işlemi yapanın e-postası kayıt anında metin olarak yazılır (başarısız girişte var olmayan bir e-posta da yazılabilir; personel pasife alınsa bile geçmiş kaydı anlamını korur). Şema yalnızca Flyway migrasyonlarıyla (`db/migration/V1..V5`) yönetilir.
 
 ## Mimari
 ```
@@ -183,13 +183,14 @@ Veritabanında hiç `ADMIN` yoksa, `ADMIN_EMAIL`/`ADMIN_PASSWORD` ile açılış
 mvn verify      # 183 test
 ```
 - Birim testleri: hak ediş hesabı, iş günü hesabı, durum makineleri.
-**Kapsam:** `mvn verify` JaCoCo raporunu `target/site/jacoco/index.html` altında üretir. CI satır kapsamını iş akışı özetine yazar ve raporu `jacoco-raporu` artifact olarak yükler.
 - Uçtan uca testler (`MockMvc`, gerçek Spring bağlamı + Flyway + H2): kimlik doğrulama, rol/kapsam kontrolleri, izin kuralları (çakışma, bakiye, tatil, geçmiş tarih), onay akışı, rapor, doğrulama hataları.
 - Denetim kaydı testleri: işlemlerin kullanıcı ve zamanla yazılması, izin akışında talep eden ve karar veren, başarısız girişin denenen e-postayla kaydı ve parolanın kayda girmemesi, yalnızca `ADMIN` erişimi, süzgeç/sayfalama/doğrulama, Excel çıktısında formül enjeksiyonu koruması.
 - Arama ve süzgeç testleri (`PersonelAramaTest`, `IzinSuzgecVeTakvimTest`): `%`/`_` kaçırma, büyük-küçük harf ve Türkçe karakter, sayfalama ve sıralama sınırları, müdürün birim kapsamının süzgeçle aşılamaması, takvimde rol kapsamı ve gerekçenin sızmaması.
-- Pano ve hesap testleri (`PanoTest`, `HesapYonetimiTest`, `DisaAktarimTest`): rol kapsamlı sayımlar, aylık/tür/kategori toplulaştırmaları, güncelleme kuralları, şifre değiştirme, Excel içeriği ve denetim kaydı.
+- Pano ve hesap testleri (`PanoTest`, `HesapYonetimiTest`, `DisaAktarimTest`): rol kapsamlı sayımlar, aylık/tür toplulaştırmaları, güncelleme kuralları, şifre değiştirme, Excel içeriği ve denetim kaydı.
 - Uygulama ayrıca gerçek PostgreSQL üzerinde (Flyway + Hibernate doğrulaması + rapor ve denetim sorguları + Excel çıktısı) elle denenmiştir.
 - GitHub Actions her push ve pull request'te `mvn verify` çalıştırır.
+
+**Kapsam:** `mvn verify` JaCoCo raporunu `target/site/jacoco/index.html` altında üretir. CI satır kapsamını iş akışı özetine yazar ve raporu `jacoco-raporu` artifact olarak yükler.
 
 ## Bilinen sınırlar / sonraki adımlar
 Token yenileme (refresh token) ve oturum kapatma (çıkışta token'ı geçersiz kılma) yok; token süresi dolana kadar kullanılır. Buna karşılık her istekte personelin durumu veritabanından yeniden okunduğu için pasife alınan ya da silinen personelin token'ı hemen reddedilir ve rol değişikliği anında yansır (`ActiveEmployeeJwtConverter`, `deactivatedEmployeesExistingTokenIsRejected` testi). Giriş denemeleri e-posta bazında sınırlıdır (art arda hatalı denemede geçici kilit), ancak sayaç bellekte tutulur ve yalnızca tek uygulama örneği için yeterlidir. Resmi tatiller yapılandırmadan elle girilir (2026 ve 2027 tanımlıdır). Bildirim (e-posta) ve dosya eki (belge) desteği yok; rapor yalnızca Excel olarak alınabilir (PDF yok).
